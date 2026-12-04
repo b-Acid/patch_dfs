@@ -180,15 +180,22 @@ python scripts/figures/lat_onepass.py artifacts/sparse/imagenette_onepass_g4/see
 ## 7. 生成图与报告
 
 ```bash
+python scripts/figures/selection_stats.py        # -> results/selection_stats.json
 python scripts/figures/report_figs_data.py
 python scripts/figures/report_figs_concept.py
+python scripts/figures/fig_qualitative.py
+python scripts/figures/fig_tokdrop_flow.py
+python scripts/figures/fig_llm_truncate.py
+python scripts/figures/fig_llm_router.py
 cd docs && xelatex report.tex && xelatex report.tex
 ```
 
+- `selection_stats.py`：各方法在 k=10 / k=1 的选择位置统计（第一步位置、有效位置数、用过的格子数、两两距离），只读保存的 `test_masks.npz` / `test_kept.npz`，CPU 即可。
 - `report_figs_data.py`：只读 `results/` 的 JSON，CPU 即可。
-- `report_figs_concept.py`：概念图；需要 `results/sparse/imagenette_onepass_g4/seed0/test_kept.npz`（仓库保留了这个文件）。
-- `fig_qualitative.py`：定性图，需要测试集和两个 `test_masks.npz`，见脚本头部的路径参数。
-- `export_assets.py`：导出定性图用的四张测试图。
+- `report_figs_concept.py`：概念图；需要 `results/sparse/imagenette_onepass_g4/seed0/test_kept.npz` 和 `results/selection_stats.json`（仓库保留了这两个文件）。
+- `fig_qualitative.py`：定性图与位置边际热图；只需要 `results/report_assets/` 的四张测试图和保存的选择，CPU 即可。
+- `export_assets.py`：导出定性图用的四张测试图（需要测试集；仓库已含导出结果，一般不用重跑）。
+- `fig_tokdrop_flow.py` / `fig_llm_truncate.py` / `fig_llm_router.py`：丢 token 串行流程与两张 LLM 启发示意图，纯示意、只读少量统计，CPU 即可。
 
 ## 8. 已知偏差与边界
 
