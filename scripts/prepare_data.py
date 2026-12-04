@@ -5,7 +5,7 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-from patchdfs.data import get_cifar10, get_imagenette, get_mnist  # noqa: E402
+from patchdfs.data import get_cifar10, get_imagenette, get_mnist
 
 DATA = os.path.abspath(os.environ.get("PATCHDFS_DATA", "data"))
 os.makedirs(DATA, exist_ok=True)
@@ -17,7 +17,7 @@ print(f"CIFAR-10    train/val/test = {len(cifar[0])}/{len(cifar[1])}/{len(cifar[
 inet = get_imagenette(DATA)
 print(f"Imagenette train/val/test = {len(inet[0])}/{len(inet[1])}/{len(inet[2])}  ({time.time()-t0:.0f}s)", flush=True)
 
-from patchdfs.models import create_vit  # noqa: E402
+from patchdfs.models import create_vit
 
 m = create_vit()
 n_params = sum(p.numel() for p in m.parameters())

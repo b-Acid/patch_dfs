@@ -15,8 +15,6 @@ import time
 import torch
 
 from patchdfs.bench.ledger import dime_ledger, gdfs_ledger, token_dropped_ledger
-from patchdfs.common import MaskLayer
-from patchdfs.common.io import save_json
 from patchdfs.dime.model import build_dime
 from patchdfs.gdfs.model import build_gdfs
 from patchdfs.models import create_vit
@@ -70,7 +68,8 @@ def main():
         print("dime_imagenette_token done")
     os.makedirs(args.run_dir, exist_ok=True)
     path = os.path.join(args.run_dir, f"ledger_b{B}.json")
-    json.dump(out, open(path, "w"), indent=1)
+    with open(path, "w") as f:
+        json.dump(out, f, indent=1)
     print(path)
 
 

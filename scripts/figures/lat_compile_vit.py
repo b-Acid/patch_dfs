@@ -1,8 +1,11 @@
 """Operator fusion for the token-dropped ViT: eager vs torch.compile modes (bf16).
 Measures one fused pass at batch B with n observed tokens, checks outputs, and prints k=10 totals."""
-import sys, time
+import sys
+import time
+
 sys.path.insert(0, "src")
 import torch
+
 from patchdfs.models import create_vit
 from patchdfs.sparse.token_vit import TokenDroppedViT
 
@@ -35,7 +38,7 @@ for B in [int(sys.argv[1])]:
                 t0 = time.time()
                 cfn = torch.compile(fn, mode=mode, dynamic=False)
                 with torch.no_grad(): out_c = cfn(x, m)
-                row[f"compile_s"] = round(time.time() - t0, 1)
+                row["compile_s"] = round(time.time() - t0, 1)
                 with torch.no_grad(): out_e = fn(x, m)
                 err = max((a.float() - b.float()).abs().max().item() for a, b in zip(out_c, out_e))
                 row[f"err{n}"] = f"{err:.2e}"
@@ -48,6 +51,6 @@ for B in [int(sys.argv[1])]:
         # k=10 total: 12 passes with t+1 tokens (interpolate between measured token counts)
         import numpy as np
         ns = np.array([1, 16, 196]); ms = np.array([row[1], row[16], row[196]])
-        per_pass = lambda t: float(np.interp(t + 1, ns, ms))
+        per_pass = lambda t, ns=ns, ms=ms: float(np.interp(t + 1, ns, ms))
         total = sum(per_pass(t) for t in range(10)) + per_pass(10)
         print(f"   k=10 total ~{total:.1f} ms = {total / row[196]:.1f}x one dense pass", flush=True)

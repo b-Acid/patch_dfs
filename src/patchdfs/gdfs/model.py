@@ -7,7 +7,7 @@ Source: third_party/dynamic-selection/experiments/{mnist/run.py, cifar/run_greed
 from __future__ import annotations
 
 import torch
-import torch.nn as nn
+from torch import nn
 
 from patchdfs.common import MaskLayer, MaskLayer2d
 from patchdfs.models import MLP, CifarClassifierHead, CifarResNetBackbone, CifarSelectorHead

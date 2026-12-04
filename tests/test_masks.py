@@ -2,7 +2,13 @@ import math
 
 import torch
 
-from patchdfs.common import ConcreteSelector, MaskLayer, MaskLayer2d, generate_uniform_mask, make_onehot
+from patchdfs.common import (
+    ConcreteSelector,
+    MaskLayer,
+    MaskLayer2d,
+    generate_uniform_mask,
+    make_onehot,
+)
 
 
 def test_make_onehot_and_no_repeat_logic():

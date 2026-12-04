@@ -12,12 +12,12 @@ import torch
 import yaml
 
 from patchdfs.common.io import RunLogger
-from patchdfs.common.seeding import seed_everything, seed_worker
-from patchdfs.data import get_cifar10
+from patchdfs.common.seeding import seed_everything
 from patchdfs.gdfs.baselines import (
     CENTER_CROPS,
     ConcreteMask2d,
     StaticMaskLayer2d,
+    build_static_predictor,
     cae_selected_inds,
     center_mask,
     evaluate_model,
@@ -26,7 +26,6 @@ from patchdfs.gdfs.baselines import (
     random_mask,
     train_static,
 )
-from patchdfs.gdfs.baselines import build_static_predictor
 from patchdfs.gdfs.train import get_loaders
 
 
@@ -43,10 +42,11 @@ def main():
     seed_everything(args.seed)
     device = torch.device("cuda")
     amp_dtype = {"bfloat16": torch.bfloat16, "float32": None, "none": None}[args.amp]
-    cfg = yaml.safe_load(open("configs/gdfs/cifar10.yaml"))
+    with open("configs/gdfs/cifar10.yaml") as f:
+        cfg = yaml.safe_load(f)
     if args.data_root:
         cfg["data_root"] = args.data_root
-    train_loader, val_loader, test_loader, _, d_out = get_loaders(cfg, smoke=False)
+    train_loader, val_loader, test_loader, _, _ = get_loaders(cfg, smoke=False)
     log = RunLogger(args.run_dir, {"method": args.method, "seed": args.seed, "amp": args.amp, "budgets": args.budgets})
     rng = np.random.RandomState(args.seed)
     results = {}

@@ -16,7 +16,7 @@ backbone, and the kept tokens continue from their hidden states (nothing is reco
 from __future__ import annotations
 
 import torch
-import torch.nn as nn
+from torch import nn
 
 from .token_vit import block_forward
 

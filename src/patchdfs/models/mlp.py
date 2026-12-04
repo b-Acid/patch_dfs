@@ -1,7 +1,7 @@
 """Two-hidden-layer MLP as in both papers (ReLU + dropout 0.3)."""
 from __future__ import annotations
 
-import torch.nn as nn
+from torch import nn
 
 
 def MLP(d_in: int, hidden: int, d_out: int, dropout: float = 0.3, num_layers: int = 2) -> nn.Sequential:

@@ -25,6 +25,7 @@ from patchdfs.common.seeding import seed_everything
 from patchdfs.dime.model import build_dime
 from patchdfs.dime.train import get_loaders
 from patchdfs.models import create_vit
+
 from .onepass import OnePassViT
 
 
@@ -40,7 +41,7 @@ class FullImageTeacher(torch.nn.Module):
         self.net = net
         self.n = n
 
-    def forward(self, x, k):  # noqa: ARG002 (same signature as OnePassViT.forward)
+    def forward(self, x, k):
         return self.net.predict(x, torch.ones(x.shape[0], self.n, device=x.device)), None, None
 
 

@@ -37,7 +37,6 @@ def evaluate_budgets(net, loader, budgets, amp: bool = False, device=None):
         all_sel.append(sel)
         all_pred.append(pred)
         all_y.append(y)
-    import numpy as np
 
     sel = torch.cat(all_sel).numpy()
     pred = torch.cat(all_pred).numpy()

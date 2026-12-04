@@ -2,7 +2,15 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 
-from patchdfs.gdfs.baselines import ConcreteMask2d, StaticMaskLayer2d, cae_selected_inds, center_mask, fit_cae_selector, inds_to_mask, random_mask
+from patchdfs.gdfs.baselines import (
+    ConcreteMask2d,
+    StaticMaskLayer2d,
+    cae_selected_inds,
+    center_mask,
+    fit_cae_selector,
+    inds_to_mask,
+    random_mask,
+)
 
 
 def test_static_mask_shapes():

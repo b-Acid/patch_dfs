@@ -14,9 +14,10 @@ import torch
 import yaml
 from torch.utils.data import DataLoader, Subset
 
-from patchdfs.common.io import RunLogger, save_json
+from patchdfs.common.io import RunLogger
 from patchdfs.common.seeding import seed_everything, seed_worker
 from patchdfs.data import get_cifar10, get_mnist
+
 from .evaluate import evaluate_budgets
 from .fit import fit_gdfs
 from .model import build_gdfs
@@ -38,10 +39,10 @@ def get_loaders(cfg, smoke: bool):
         train = Subset(train, range(256))
         val = Subset(val, range(256))
         test = Subset(test, range(256))
-    kw = dict(
-        num_workers=cfg["num_workers"], pin_memory=True, worker_init_fn=seed_worker,
-        persistent_workers=cfg["num_workers"] > 0,
-    )
+    kw = {
+        "num_workers": cfg["num_workers"], "pin_memory": True, "worker_init_fn": seed_worker,
+        "persistent_workers": cfg["num_workers"] > 0,
+    }
     train_loader = DataLoader(train, batch_size=cfg["batch_size"], shuffle=True, drop_last=True, **kw)
     val_loader = DataLoader(val, batch_size=cfg["eval_batch_size"], shuffle=False, **kw)
     test_loader = DataLoader(test, batch_size=cfg["eval_batch_size"], shuffle=False, **kw)

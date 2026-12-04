@@ -65,5 +65,5 @@ with torch.no_grad():
         rows.append(row)
         print(f"batch {B}", row, flush=True)
 tag = ckpt.split("/")[-3] if ckpt.endswith("best.pt") else "onepass"
-json.dump({"ckpt": ckpt, "glance": glance, "batch": B, "flops": flops, "flops_ratio": {k: v / flops[196] for k, v in flops.items()}, "latency_ms": rows},
-          open(f"results/latency_logs/onepass_{tag}_b{B}.json", "w"), indent=1)
+with open(f"results/latency_logs/onepass_{tag}_b{B}.json", "w") as f:
+    json.dump({"ckpt": ckpt, "glance": glance, "batch": B, "flops": flops, "flops_ratio": {k: v / flops[196] for k, v in flops.items()}, "latency_ms": rows}, f, indent=1)

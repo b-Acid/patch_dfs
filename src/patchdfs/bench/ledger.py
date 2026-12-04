@@ -41,8 +41,8 @@ def gdfs_ledger(net, x: torch.Tensor, budgets, *, amp: bool, iters: int = 50, pa
     device = x.device
     m0 = torch.zeros(len(x), net.mask_size, device=device)
     ac = torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp)
-    sel = lambda: (ac.__enter__(), net.select_logits(x, m0), ac.__exit__(None, None, None))[1]  # noqa: E731
-    pred = lambda: (ac.__enter__(), net.predict(x, m0), ac.__exit__(None, None, None))[1]  # noqa: E731
+    sel = lambda: (ac.__enter__(), net.select_logits(x, m0), ac.__exit__(None, None, None))[1]
+    pred = lambda: (ac.__enter__(), net.predict(x, m0), ac.__exit__(None, None, None))[1]
     s = measure("selector_pass", sel, iters)
     p = measure("predictor_pass", pred, iters)
     out = {"selector_pass": s, "predictor_pass": p, "dense_reference": p, "per_budget": {}}
@@ -57,7 +57,7 @@ def dime_ledger(net, x: torch.Tensor, budgets, *, amp: bool, iters: int = 50, fu
     device = x.device
     m0 = torch.zeros(len(x), net.mask_size, device=device)
     ac = torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp)
-    run = lambda fn: (ac.__enter__(), fn(), ac.__exit__(None, None, None))[1]  # noqa: E731
+    run = lambda fn: (ac.__enter__(), fn(), ac.__exit__(None, None, None))[1]
     both = measure("fused_pass", lambda: run(lambda: net.both(x, m0)), iters)
     if fused:
         pred = both  # same backbone pass; the two heads share it
@@ -78,7 +78,7 @@ def token_dropped_ledger(net, x: torch.Tensor, budgets, *, amp: bool, iters: int
     tokens; per-budget totals are summed over steps t = 0..k (t + 1 tokens) plus a final pass."""
     device = x.device
     ac = torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp)
-    run = lambda m: (ac.__enter__(), net.both(x, m), ac.__exit__(None, None, None))[1]  # noqa: E731
+    run = lambda m: (ac.__enter__(), net.both(x, m), ac.__exit__(None, None, None))[1]
     grid = {n: measure(f"tokens_{n + 1}", lambda n=n: run(torch.cat([torch.ones(len(x), n, device=device), torch.zeros(len(x), net.mask_size - n, device=device)], 1)), iters) for n in (0, 1, 3, 7, 15, 31, 63, 127, 195)}
     dense = measure("tokens_197", lambda: run(torch.ones(len(x), net.mask_size, device=device)), iters)
 

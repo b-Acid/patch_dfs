@@ -14,7 +14,7 @@ def seed_everything(seed: int) -> None:
     torch.cuda.manual_seed_all(seed)
 
 
-def seed_worker(worker_id: int) -> None:  # noqa: ARG001 (required signature for DataLoader)
+def seed_worker(worker_id: int) -> None:
     worker_seed = torch.initial_seed() % 2**32
     np.random.seed(worker_seed)
     random.seed(worker_seed)

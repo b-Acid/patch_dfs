@@ -1,60 +1,119 @@
-"""Qualitative figure for the report: which patches each method selects at k = 10 (Imagenette test).
-usage: python scripts/figures/fig_qualitative.py <indices> <dense_masks.npz> <token_masks.npz>
--> results/report_fig13_selected_patches.png"""
-import os
-import sys
+"""Which patches each method selects at k = 10, and whether the choice depends on the image.
 
-sys.path.insert(0, "src")
+    python3 scripts/figures/fig_qualitative.py
+
+Writes two figures (CPU only, reads saved selections and the exported test images):
+  results/report_fig13_serial_selections.png   the sequential methods (section 3)
+  results/report_fig15_onepass_selections.png  the one-pass methods (section 4)
+
+Rows: the original image and one row per method. Columns: four test images, then the marginal
+selection frequency of every grid cell over the whole test set (results/selection_stats.json).
+A position prior shows up as a few hot cells; a content-dependent selector spreads over the grid.
+"""
+import json
+import os
+
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import torch  # noqa: E402
-
-from patchdfs.data.cifar10 import MEAN, STD  # noqa: E402
-from patchdfs.data.imagenette import get_imagenette  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
 
 plt.rcParams["font.family"] = ["Noto Sans CJK JP", "DejaVu Sans"]
 RED, EDGE = "#D62728", "#FFFFFF"
-ZH = {"n01440764": "金鱼", "n02102040": " Cassinian 鹟".strip(), "n02979186": "收音机", "n03000684": "链锯", "n03028079": "教堂",
-      "n03394916": "法式号角", "n03417042": "卡车", "n03425413": "加油站", "n03445777": "高尔夫球", "n03888257": "降落伞"}
-ART = os.environ.get("PATCHDFS_ARTIFACTS", "artifacts")
-_, _, test = get_imagenette(os.environ.get("PATCHDFS_DATA", "data"))
-g2 = np.load(os.path.join(ART, "sparse/imagenette_onepass_g2/seed0/test_kept.npz"))["kept_10"]
-g4 = np.load(os.path.join(ART, "sparse/imagenette_onepass_g4/seed0/test_kept.npz"))["kept_10"]
-m_sd = np.load(sys.argv[2])["mask_budget10"]
-m_st = np.load(sys.argv[3])["mask_budget10"]
-rows = [int(a) for a in sys.argv[1].split(",")]
-cols = ["原图", "串行 DIME（置零）", "串行 DIME（丢 token）", "单趟 ViT，看 2 层", "单趟 ViT，看 4 层"]
-n_r, n_c = len(rows), len(cols)
-fig, axes = plt.subplots(n_r, n_c, figsize=(2.1 * n_c + 1.1, 2.1 * n_r + 0.55))
-fig.subplots_adjust(left=0.075, right=0.995, top=0.955, bottom=0.005, wspace=0.03, hspace=0.08)
-mean, std = torch.tensor(MEAN)[:, None, None], torch.tensor(STD)[:, None, None]
+GREY = "#555555"
+RES = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "results")
+
+ROWS = [  # test index, class name, exported image
+    (803, "收音机", "img_803_n02979186.png"),
+    (1900, "教堂", "img_1900_n03028079.png"),
+    (2600, "卡车", "img_2600_n03417042.png"),
+    (3300, "高尔夫球", "img_3300_n03445777.png"),
+]
 
 
-def draw(ax, mask):
-    for p in np.flatnonzero(mask.reshape(14, 14)):
+def masks(rel, key):
+    a = np.load(os.path.join(RES, rel))[key]
+    if key.startswith("kept"):
+        return np.stack([np.bincount(v, minlength=196) for v in a])
+    return a
+
+
+with open(os.path.join(RES, "selection_stats.json")) as f:
+    STATS = json.load(f)
+M10 = {
+    "zeroed": masks("dime/imagenette/seed0/test_masks.npz", "mask_budget10"),
+    "tokdrop": masks("dime/imagenette_token/seed0/test_masks.npz", "mask_budget10"),
+    "onepass_g2": masks("sparse/imagenette_onepass_g2/seed0/test_kept.npz", "kept_10"),
+    "onepass_g4": masks("sparse/imagenette_onepass_g4/seed0/test_kept.npz", "kept_10"),
+}
+
+
+def draw(ax, mask196):
+    for p in np.flatnonzero(mask196):
         r, c = divmod(int(p), 14)
-        ax.add_patch(plt.Rectangle((c * 16 - 0.5, r * 16 - 0.5), 16, 16, fc=RED, alpha=0.55, ec=EDGE, lw=1.1))
+        ax.add_patch(plt.Rectangle((c * 16 - 0.5, r * 16 - 0.5), 16, 16, fc=RED, alpha=0.55, ec=EDGE, lw=0.9))
 
 
-for i, idx in enumerate(rows):
-    img, lab = test[idx]
-    wnid = test.classes[lab]
-    img = (img * std + mean).clamp(0, 1).permute(1, 2, 0).numpy()
-    masks = [None, m_sd[idx], m_st[idx], np.bincount(g2[idx], minlength=196), np.bincount(g4[idx], minlength=196)]
-    for j in range(n_c):
-        ax = axes[i, j]
-        ax.imshow(img)
-        ax.set_xticks([])
-        ax.set_yticks([])
+def render(cols, out):
+    n_r, n_c = 1 + len(cols), len(ROWS) + 1
+    fig = plt.figure(figsize=(11.0, 1.62 * n_r + 0.75))
+    gs = fig.add_gridspec(n_r, n_c, left=0.075, right=0.995, top=0.90, bottom=0.04,
+                          wspace=0.04, hspace=0.10)
+    axes = np.empty((n_r, n_c), dtype=object)
+    for i in range(n_r):
+        for j in range(n_c):
+            axes[i, j] = fig.add_subplot(gs[i, j])
+
+    for j, (_, zh, _) in enumerate(ROWS):
+        axes[0, j].set_title(zh, fontsize=10, pad=6)
+    axes[0, -1].set_title("k=10 位置边际", fontsize=10, pad=6)
+
+    # row 0: original images
+    for j, (_, _, asset) in enumerate(ROWS):
+        ax = axes[0, j]
+        ax.imshow(plt.imread(os.path.join(RES, "report_assets", asset)), extent=(0, 224, 224, 0))
+        ax.set_xticks([]); ax.set_yticks([])
         for sp in ax.spines.values():
             sp.set_visible(False)
-        if masks[j] is not None:
-            draw(ax, masks[j])
-        if i == 0:
-            ax.set_title(cols[j], fontsize=10.5, pad=6)
-    axes[i, 0].set_ylabel(ZH.get(wnid, wnid), fontsize=11, labelpad=10)
-plt.savefig("results/report_fig13_selected_patches.png", dpi=200)
-print("ok")
+    axes[0, 0].set_ylabel("原图", fontsize=10, labelpad=6)
+    axes[0, -1].axis("off")
+
+    # one row per method
+    for i, (key, title, _) in enumerate(cols, start=1):
+        for j, (idx, _, asset) in enumerate(ROWS):
+            ax = axes[i, j]
+            ax.imshow(plt.imread(os.path.join(RES, "report_assets", asset)), extent=(0, 224, 224, 0))
+            draw(ax, M10[key][idx])
+            ax.set_xticks([]); ax.set_yticks([])
+            for sp in ax.spines.values():
+                sp.set_visible(False)
+        axes[i, 0].set_ylabel(title, fontsize=9.5, labelpad=6)
+        ax = axes[i, -1]
+        marg = np.array(STATS["methods"][key]["marginal"]).reshape(14, 14)
+        ax.imshow(marg, cmap="Reds", vmin=0, vmax=marg.max(), extent=(0, 224, 224, 0))
+        ax.set_xticks([]); ax.set_yticks([])
+        for sp in ax.spines.values():
+            sp.set_visible(True); sp.set_color("#999999"); sp.set_linewidth(0.6)
+        d = STATS["methods"][key]
+        ax.set_title(f"最深格 {marg.max():.0%} · 有效位置 {d['neff_positions']:.0f} · 距离 {d['spread']:.1f}",
+                     fontsize=7.2, color=GREY, pad=4)
+
+    plt.savefig(os.path.join(RES, out), dpi=200)
+    plt.close(fig)
+
+
+def main():
+    render(
+        [("zeroed", "串行置零", 0), ("tokdrop", "串行丢 token", 0)],
+        "report_fig13_serial_selections.png",
+    )
+    render(
+        [("onepass_g2", "单趟，看 2 层", 0), ("onepass_g4", "单趟，看 4 层", 0)],
+        "report_fig15_onepass_selections.png",
+    )
+    print("ok")
+
+
+if __name__ == "__main__":
+    main()

@@ -18,6 +18,7 @@ from patchdfs.common.io import RunLogger
 from patchdfs.common.seeding import seed_everything, seed_worker
 from patchdfs.data import get_imagenette, get_mnist
 from patchdfs.gdfs.pretrain import pretrain_predictor
+
 from .cmi import fit_dime, infer
 from .model import build_dime
 
@@ -39,10 +40,10 @@ def get_loaders(cfg, smoke: bool):
         test = Subset(test, range(64))
         cfg["batch_size"] = 16
         cfg["eval_batch_size"] = 16
-    kw = dict(
-        num_workers=cfg["num_workers"], pin_memory=True, worker_init_fn=seed_worker,
-        persistent_workers=cfg["num_workers"] > 0,
-    )
+    kw = {
+        "num_workers": cfg["num_workers"], "pin_memory": True, "worker_init_fn": seed_worker,
+        "persistent_workers": cfg["num_workers"] > 0,
+    }
     train_loader = DataLoader(train, batch_size=cfg["batch_size"], shuffle=True, drop_last=True, **kw)
     val_loader = DataLoader(val, batch_size=cfg["eval_batch_size"], shuffle=False, **kw)
     test_loader = DataLoader(test, batch_size=cfg["eval_batch_size"], shuffle=False, **kw)

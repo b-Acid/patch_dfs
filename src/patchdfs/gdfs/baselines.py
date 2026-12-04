@@ -9,8 +9,7 @@ import copy
 
 import numpy as np
 import torch
-import torch.nn as nn
-import torch.optim as optim
+from torch import nn, optim
 from torch.distributions import RelaxedOneHotCategorical
 
 from patchdfs.common.io import RunLogger
@@ -127,7 +126,7 @@ def fit_cae_selector(
     early_after = patience + 1
     best_val, best_sd = None, None
     history = []
-    ac = lambda: torch.autocast("cuda", dtype=amp_dtype or torch.bfloat16, enabled=amp_dtype is not None)  # noqa: E731
+    ac = lambda: torch.autocast("cuda", dtype=amp_dtype or torch.bfloat16, enabled=amp_dtype is not None)
     for temp in np.geomspace(start_temp, end_temp, temp_steps):
         opt = optim.Adam(list(model.parameters()) + list(selector_layer.parameters()), lr=lr)
         sch = optim.lr_scheduler.ReduceLROnPlateau(opt, mode="min", factor=0.2, patience=patience, min_lr=min_lr)

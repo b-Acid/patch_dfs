@@ -11,10 +11,10 @@ import os
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
 
-from . import paper_refs as P  # noqa: E402
+from . import paper_refs as P
 
 C_OURS, C_PAPER, C_BASE = "#d62728", "#1f77b4", "#7f7f7f"
 
@@ -22,13 +22,15 @@ C_OURS, C_PAPER, C_BASE = "#d62728", "#1f77b4", "#7f7f7f"
 def _load(results, rel):
     path = os.path.join(results, rel, "summary.json")
     if os.path.exists(path):
-        d = json.load(open(path))
+        with open(path) as f:
+            d = json.load(f)
     else:
         return None
     # a re-evaluation (fixed inference) supersedes the training-time numbers for DIME runs
     alt = os.path.join(results, rel, "summary_eval.json")
     if os.path.exists(alt):
-        d["results"] = json.load(open(alt))["results"]
+        with open(alt) as f:
+            d["results"] = json.load(f)["results"]
     return d
 
 
@@ -178,7 +180,8 @@ def main():
 
     for led_path in sorted(_glob.glob(os.path.join(R, "compute_ledger", "ledger_b*.json"))):
         b = os.path.basename(led_path)[len("ledger_b") : -len(".json")]
-        L = json.load(open(led_path))
+        with open(led_path) as f:
+            L = json.load(f)
         md += [f"## 算力账本（相对整图一次前向；batch {b}，{L['device']}）", "", "| 模型 | 预算 k | 作者实现 FLOPs 倍数 | 作者实现 延迟倍数 | 融合 FLOPs 倍数 | 丢 token FLOPs 倍数 |", "| --- | --- | --- | --- | --- | --- |"]
         g = L.get("gdfs_cifar10") or L.get("gdfs_mnist")
         dv = L.get("dime_imagenette_vit")
@@ -186,7 +189,7 @@ def main():
         ref_f = g["dense_reference"]["gflops"] if g else None
         ref_ms = g["dense_reference"]["ms"] if g else None
         for k in [1, 5, 10, 15, 20, 30]:
-            row = [f"gdfs", str(k)]
+            row = ["gdfs", str(k)]
             if g and str(k) in g["per_budget"]:
                 a = g["per_budget"][str(k)]["authors"]
                 row += [f"{a['gflops'] / ref_f:.1f}x", f"{a['ms'] / ref_ms:.1f}x"]
@@ -228,7 +231,8 @@ def main():
     # ---------------- sparse-conv bound ----------------
     sc_path = os.path.join(R, "sparse_conv_bound.json")
     if os.path.exists(sc_path):
-        S = json.load(open(sc_path))
+        with open(sc_path) as f:
+            S = json.load(f)
         md += ["## 稀疏卷积上界（GDFS CIFAR-10，真实选择，零开销理想核）", "", "| 块预算 | 选择器前向可省 | 预测器前向可省 | GDFS 推理整体可省 |", "| --- | --- | --- | --- |"]
         for k, v in S["per_budget"].items():
             md.append(f"| {k} | {v['selector_pass_saving']:.1%} | {v['predictor_pass_saving']:.1%} | {v['gdfs_inference_saving']:.1%} |")
@@ -247,7 +251,8 @@ def main():
         plt.savefig(os.path.join(O, "fig_sparse_conv_bound.png"))
         plt.close()
 
-    open(os.path.join(O, "tables.md"), "w", encoding="utf-8").write("\n".join(md))
+    with open(os.path.join(O, "tables.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(md))
     print("wrote", os.path.join(O, "tables.md"))
 
 

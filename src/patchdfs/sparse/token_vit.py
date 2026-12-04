@@ -19,8 +19,8 @@ attention), so the model must be trained with this forward; that is the point of
 from __future__ import annotations
 
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
+from torch import nn
 
 
 def block_forward(blk, x: torch.Tensor, key_padding_mask: torch.Tensor | None) -> torch.Tensor:

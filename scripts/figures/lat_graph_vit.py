@@ -1,8 +1,11 @@
 """Does a CUDA graph turn the FLOPs saving into latency at batch 1? Time eager vs graphed
 token-dropped ViT passes with 1, 16, 64, 197 tokens (bf16)."""
-import sys, time
+import sys
+import time
+
 sys.path.insert(0, "src")
 import torch
+
 from patchdfs.models import create_vit
 from patchdfs.sparse.token_vit import TokenDroppedViT
 
@@ -27,7 +30,7 @@ def timeit(fn, iters=50):
 print(f"batch {B}: {'tokens':>6} {'eager ms':>9} {'graph ms':>9}")
 for n in (1, 16, 64, 196):
     x = torch.randn(B, 3, 224, 224, device=dev); m = mask(n)
-    eager = timeit(lambda: run(x, m))
+    eager = timeit(lambda x=x, m=m: run(x, m))
     with torch.no_grad():
         s = torch.cuda.Stream(); s.wait_stream(torch.cuda.current_stream())
         with torch.cuda.stream(s):

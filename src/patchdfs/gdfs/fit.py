@@ -11,8 +11,7 @@ import copy
 import time
 
 import torch
-import torch.nn as nn
-import torch.optim as optim
+from torch import nn, optim
 
 from patchdfs.common import ConcreteSelector, make_onehot
 from patchdfs.common.io import RunLogger

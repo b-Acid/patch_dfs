@@ -10,8 +10,8 @@ which cannot run; we follow the paper's 8x8 description instead (recorded in RES
 from __future__ import annotations
 
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
+from torch import nn
 
 
 class BasicBlock(nn.Module):

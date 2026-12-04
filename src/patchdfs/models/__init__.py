@@ -1,13 +1,13 @@
-from .cifar_resnet import CifarResNetBackbone, CifarSelectorHead, CifarClassifierHead
+from .cifar_resnet import CifarClassifierHead, CifarResNetBackbone, CifarSelectorHead
 from .mlp import MLP
-from .vit import ValueNetworkViT, PredictorViT, create_vit
+from .vit import PredictorViT, ValueNetworkViT, create_vit
 
 __all__ = [
     "MLP",
+    "CifarClassifierHead",
     "CifarResNetBackbone",
     "CifarSelectorHead",
-    "CifarClassifierHead",
-    "create_vit",
     "PredictorViT",
     "ValueNetworkViT",
+    "create_vit",
 ]

@@ -1,10 +1,10 @@
 import torch
 
 from patchdfs.models import (
+    MLP,
     CifarClassifierHead,
     CifarResNetBackbone,
     CifarSelectorHead,
-    MLP,
 )
 
 

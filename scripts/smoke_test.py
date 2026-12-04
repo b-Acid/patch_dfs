@@ -5,12 +5,11 @@ import sys
 import time
 
 import torch
-import torch.nn as nn
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 
-from patchdfs.common import MaskLayer2d  # noqa: E402
-from patchdfs.models import (  # noqa: E402
+from patchdfs.common import MaskLayer2d
+from patchdfs.models import (
     CifarClassifierHead,
     CifarResNetBackbone,
     CifarSelectorHead,

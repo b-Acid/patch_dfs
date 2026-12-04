@@ -1,7 +1,7 @@
 """FLOPs counting with torch.utils.flop_counter (FLOPs = 2 x MACs; conv, matmul, sdpa, ...)."""
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 import torch
 from torch.utils.flop_counter import FlopCounterMode
@@ -31,9 +31,7 @@ def conv_linear_macs(module: torch.nn.Module, x: torch.Tensor) -> float:
         macs[0] += out.numel() * m.in_features
 
     for m in module.modules():
-        if isinstance(m, torch.nn.Conv2d):
-            hooks.append(m.register_forward_hook(conv_hook))
-        elif isinstance(m, torch.nn.ConvTranspose2d):
+        if isinstance(m, (torch.nn.Conv2d, torch.nn.ConvTranspose2d)):
             hooks.append(m.register_forward_hook(conv_hook))
         elif isinstance(m, torch.nn.Linear):
             hooks.append(m.register_forward_hook(linear_hook))

@@ -11,11 +11,10 @@ from __future__ import annotations
 
 import copy
 import time
-from typing import Callable
+from collections.abc import Callable
 
 import torch
-import torch.nn as nn
-import torch.optim as optim
+from torch import nn, optim
 
 from patchdfs.common import generate_uniform_mask
 from patchdfs.common.io import RunLogger
@@ -47,7 +46,7 @@ def pretrain_predictor(
     sch = optim.lr_scheduler.ReduceLROnPlateau(opt, mode="min", factor=factor, patience=patience, min_lr=min_lr)
     early_stop_after = patience + 1
     if mask_sampler is None:
-        def mask_sampler(n: int) -> torch.Tensor:  # noqa: F811
+        def mask_sampler(n: int) -> torch.Tensor:
             return generate_uniform_mask(n, mask_size, device=device)
 
     def masked(x: torch.Tensor) -> torch.Tensor:

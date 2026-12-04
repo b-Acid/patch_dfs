@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 
 import torch
-import torch.nn as nn
+from torch import nn
 
 DEFAULT_VIT = "vit_small_patch16_224"
 

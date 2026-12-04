@@ -7,7 +7,7 @@ only the random-mask generator gained an explicit torch.Generator.
 from __future__ import annotations
 
 import torch
-import torch.nn as nn
+from torch import nn
 from torch.distributions import RelaxedOneHotCategorical
 
 

@@ -8,11 +8,9 @@ import argparse
 import os
 import time
 
-import numpy as np
 import torch
 import yaml
 
-from patchdfs.common.io import RunLogger
 from patchdfs.common.seeding import seed_everything
 from patchdfs.dime.cmi import infer
 from patchdfs.dime.model import build_dime
@@ -32,7 +30,8 @@ def main():
     ap.add_argument("--confidences", default=None)
     ap.add_argument("--data-root", default=None)
     args = ap.parse_args()
-    cfg = yaml.safe_load(open(args.config))
+    with open(args.config) as f:
+        cfg = yaml.safe_load(f)
     if args.data_root:
         cfg["data_root"] = args.data_root
     if args.lams:
@@ -45,7 +44,7 @@ def main():
     device = torch.device("cuda")
     amp = cfg.get("amp") == "bfloat16"
     fused = cfg["model"]["kind"] in ("vit", "vit_token_dropped")
-    train_loader, val_loader, test_loader, d_in, d_out = get_loaders(cfg, smoke=False)
+    _, _, test_loader, d_in, d_out = get_loaders(cfg, smoke=False)
     net = build_dime(cfg["model"], d_in, d_out).to(device)
     net.load_state_dict(torch.load(args.ckpt, map_location=device))
     if args.multi > 1:
@@ -59,7 +58,8 @@ def main():
     out = os.path.join(args.run_dir, f"summary_{args.tag}.json")
     import json
 
-    json.dump({"config": cfg, "ckpt": args.ckpt, "results": results, "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")}, open(out, "w"), indent=1)
+    with open(out, "w") as f:
+        json.dump({"config": cfg, "ckpt": args.ckpt, "results": results, "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")}, f, indent=1)
     for mode, rows in results.items():
         print(f"== {mode}")
         for r in rows:

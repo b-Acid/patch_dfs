@@ -9,7 +9,7 @@ two separate passes (see tests/test_dime_core.py).
 from __future__ import annotations
 
 import torch
-import torch.nn as nn
+from torch import nn
 
 from patchdfs.common import MaskLayer, MaskLayer2d
 from patchdfs.models import MLP

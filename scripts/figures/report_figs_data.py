@@ -16,10 +16,9 @@ import os
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-from matplotlib.lines import Line2D  # noqa: E402
-from matplotlib.ticker import FuncFormatter, NullFormatter  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.ticker import FuncFormatter, NullFormatter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RES = os.path.join(ROOT, "results")
@@ -71,10 +70,12 @@ def _load(rel):
     path = os.path.join(RES, rel, "summary.json")
     if not os.path.exists(path):
         return None
-    d = json.load(open(path))
+    with open(path) as f:
+        d = json.load(f)
     alt = os.path.join(RES, rel, "summary_eval.json")
     if os.path.exists(alt):
-        d["results"] = json.load(open(alt))["results"]
+        with open(alt) as f:
+            d["results"] = json.load(f)["results"]
     return d
 
 
@@ -323,7 +324,7 @@ def fig07_paradox():
     rows = [
         ("DIME (authors' code)", D["dense"]["1"]["authors_k10"], D["dense"]["256"]["authors_k10"]),
         ("DIME (fused heads)", D["dense"]["1"]["fused_k10"], D["dense"]["256"]["fused_k10"]),
-        ("Dense ViT\n(one forward, eager)", D["token"]["1"]["eager"]["196"]["ms"], D["token"]["256"]["eager"]["196"]["ms"]),
+        ("Dense ViT\n(one forward, eager)", D["dense"]["1"]["ms"], D["dense"]["256"]["ms"]),
     ]
     _bars(ax, rows, 1.0, 6000.0, "method", "end-to-end latency at k = 10 (ms)",
           "(b) Latency of one 10-patch prediction", label_size=9)
@@ -355,7 +356,7 @@ def fig14_ledger_full():
         ("DIME (fused heads)", D["dense"]["1"]["fused_k10"], D["dense"]["256"]["fused_k10"]),
         ("DIME (token-dropped)", T["1"]["eager"]["total_k10"], T["256"]["eager"]["total_k10"]),
         ("DIME (token-dropped),\n+ torch.compile", T["1"]["reduce-overhead"]["total_k10"], T["256"]["reduce-overhead"]["total_k10"]),
-        ("Dense ViT (full image)", T["1"]["reduce-overhead"]["196"]["ms"], T["256"]["reduce-overhead"]["196"]["ms"]),
+        ("Full-image reference\n(compiled)", O["2"]["1"]["reduce-overhead"]["196"]["ms"], O["2"]["256"]["reduce-overhead"]["196"]["ms"]),
         ("One-pass ViT\n(4 glance layers)", O["4"]["1"]["reduce-overhead"]["10"]["ms"], O["4"]["256"]["reduce-overhead"]["10"]["ms"]),
         ("One-pass ViT\n(2 glance layers)", O["2"]["1"]["reduce-overhead"]["10"]["ms"], O["2"]["256"]["reduce-overhead"]["10"]["ms"]),
     ]
@@ -382,7 +383,7 @@ def fig08():
     ax.annotate(
         f"{tot[i10]:.1%} saved at k = 10", (9.2, tot[i10]), xytext=(1.2, 0.135),
         textcoords="data", fontsize=9, color=C_GLANCE4, va="center",
-        arrowprops=dict(arrowstyle="->", color=C_GLANCE4, lw=0.9),
+        arrowprops={"arrowstyle": "->", "color": C_GLANCE4, "lw": 0.9},
     )
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, p: f"{v:.0%}"))
     style(ax, "observed patches k (of 64, log scale)", "max fraction of MACs skippable",
@@ -418,8 +419,9 @@ def fig10():
 def _onepass(glance):
     seeds = []
     for s in range(3):
-        d = json.load(open(os.path.join(RES, "sparse", f"imagenette_onepass_g{glance}",
-                                        f"seed{s}", "summary.json")))
+        with open(os.path.join(RES, "sparse", f"imagenette_onepass_g{glance}",
+                               f"seed{s}", "summary.json")) as f:
+            d = json.load(f)
         seeds.append({r["budget"]: r["acc"] for r in d["results"]["budget"]})
     budgets = sorted(set.intersection(*[set(s) for s in seeds]))
     mean = np.array([np.mean([s[b] for s in seeds]) for b in budgets])
@@ -474,7 +476,7 @@ PTS = [
     ("DIME (fused heads)", 0.892, _D["1"]["fused_k10"], _D["256"]["fused_k10"], C_SERIAL, "s"),
     ("DIME (token-dropped)", 0.852, _T["1"]["eager"]["total_k10"], _T["256"]["eager"]["total_k10"], C_TOKEN, "o"),
     ("DIME (token-dropped), compiled", 0.852, _T["1"]["reduce-overhead"]["total_k10"], _T["256"]["reduce-overhead"]["total_k10"], C_TOKEN, "s"),
-    ("Dense ViT (full image)", 0.994, _T["1"]["reduce-overhead"]["196"]["ms"], _T["256"]["reduce-overhead"]["196"]["ms"], C_FULL, "D"),
+    ("Full-image reference (compiled)", 0.994, _O["2"]["1"]["reduce-overhead"]["196"]["ms"], _O["2"]["256"]["reduce-overhead"]["196"]["ms"], C_FULL, "D"),
     ("One-pass ViT (4 glance layers)", 0.951, _O["4"]["1"]["reduce-overhead"]["10"]["ms"], _O["4"]["256"]["reduce-overhead"]["10"]["ms"], C_GLANCE4, "o"),
     ("One-pass ViT (2 glance layers)", 0.915, _O["2"]["1"]["reduce-overhead"]["10"]["ms"], _O["2"]["256"]["reduce-overhead"]["10"]["ms"], C_GLANCE2, "o"),
 ]
@@ -486,7 +488,7 @@ ANCHOR = {
         "DIME (fused heads)": (120, 0.866),
         "DIME (token-dropped)": (160, 0.833),
         "DIME (token-dropped), compiled": (18, 0.883),
-        "Dense ViT (full image)": (3.2, 0.974),
+        "Full-image reference (compiled)": (3.2, 0.974),
         "One-pass ViT (4 glance layers)": (3.2, 0.946),
         "One-pass ViT (2 glance layers)": (3.2, 0.898),
     },
@@ -495,7 +497,7 @@ ANCHOR = {
         "DIME (fused heads)": (1450, 0.866),
         "DIME (token-dropped)": (500, 0.834),
         "DIME (token-dropped), compiled": (180, 0.878),
-        "Dense ViT (full image)": (120, 0.972),
+        "Full-image reference (compiled)": (120, 0.972),
         "One-pass ViT (4 glance layers)": (70, 0.946),
         "One-pass ViT (2 glance layers)": (60, 0.888),
     },
@@ -514,8 +516,8 @@ def fig12():
             ax.annotate(
                 key, (ms, acc), xytext=anchor, textcoords="data",
                 ha=ha, va="center", fontsize=7.5, color=color, zorder=5,
-                arrowprops=dict(arrowstyle="-", color=color, lw=0.7, alpha=0.85,
-                                shrinkA=2, shrinkB=4),
+                arrowprops={"arrowstyle": "-", "color": color, "lw": 0.7, "alpha": 0.85,
+                            "shrinkA": 2, "shrinkB": 4},
             )
         style(
             ax, "end-to-end latency at k = 10 (ms, log scale)", "top-1 accuracy at k = 10",

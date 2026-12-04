@@ -4,15 +4,18 @@ usage: python3 scripts/figures/report_figs_concept.py
 outputs:
   results/report_fig01_concept.png       "only a few patches are enough"
   results/report_fig02_sequential.png    how sequential selection works and what it costs
-  results/report_fig03_kvcache.png       KV cache vs bidirectional ViT vs token-dropped ViT
+  results/report_fig03_select_then_see.png  select-then-see (serial, blind) vs see-then-select (one-pass)
   results/report_fig09_onepass_arch.png  one-pass selection architecture
 """
+import json
+from itertools import pairwise
+
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Rectangle  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Rectangle
 
 plt.rcParams.update({
     "font.family": ["Noto Sans CJK JP", "DejaVu Sans"],
@@ -69,7 +72,7 @@ class Canvas:
             connectionstyle=f"arc3,rad={rad}"))
 
     def poly(self, pts, color="black", lw=1.7, ls="-", zorder=5):
-        for a, b in zip(pts[:-2], pts[1:-1]):
+        for a, b in pairwise(pts[:-1]):
             self.ax.plot([a[0], b[0]], [a[1], b[1]], color=color, lw=lw, ls=ls,
                          solid_capstyle="butt", zorder=zorder)
         self.arrow(pts[-2][0], pts[-2][1], pts[-1][0], pts[-1][1], color=color,
@@ -115,18 +118,18 @@ class Canvas:
 # --------------------------------------------------------------------------
 def fig01():
     c = Canvas(11, 4.5)
-    c.text(2.5, 96.5, "判断一辆卡车只需约 10 个块；读懂一句话也只需关键那一段",
+    c.text(2.5, 96.5, "判别信息集中在少数位置：判断类别只需约 10 个块",
            fs=13, bold=True, ha="left")
 
     size = 2.12
     c.img_panel(0.35, 1.72, size, "results/report_assets/img_2600_n03417042.png", KEPT[2600])
     c.img_panel(2.72, 1.72, size, "results/report_assets/img_3300_n03445777.png", KEPT[3300])
     c.text(12.8, 35.0, "196 块里约 10 块\n就能判断是卡车", fs=8.8, va="top")
-    c.text(34.4, 35.0, "高尔夫球同样：\n10 块就够", fs=8.8, va="top")
+    c.text(34.4, 35.0, "高尔夫球：10 块即可判断", fs=8.8, va="top")
 
     # right panel: sentence analogy
-    x0, x1 = 48.0, 97.5
-    c.text(x0, 83.5, "一句话：也只要关键的那一段", fs=10.5, bold=True, ha="left")
+    x0 = 48.0
+    c.text(x0, 83.5, "文本：判别信息同样集中在少数片段", fs=10.5, bold=True, ha="left")
     widths = [7.0, 5.0, 9.0, 6.6, 6.0, 9.0]
     keys = [False, False, False, True, False, False]
     gap = 0.9
@@ -144,8 +147,8 @@ def fig01():
         bx += wd + gap
     c.arrow(centres[3], 75.5, centres[3], 73.6, color=RED, lw=1.7)
     c.text(centres[3], 77.2, "关键那一段", fs=8.8, color=RED, bold=True)
-    c.text(x0 + 1.0, 60.5, "灰色 = 不关键的段，可以跳过不算", fs=8.2, color="#555", ha="left")
-    c.text(x0 + 1.0, 50.0, "理解一句话也往往只需要关键那一段：\n判别信息集中在少数位置，其余段对答案\n几乎没有贡献。", fs=8.6, ha="left", va="center")
+    c.text(x0 + 1.0, 60.5, "灰色：对判断贡献很小的片段", fs=8.2, color="#555", ha="left")
+    c.text(x0 + 1.0, 50.0, "判别信息集中在少数位置，\n其余片段对答案几乎没有贡献。", fs=8.6, ha="left", va="center")
 
     # bottom flow: dense reference row, then the on-demand reading chain
     yA, yB, hh = 19.0, 5.5, 7.0
@@ -174,7 +177,7 @@ def fig01():
 # --------------------------------------------------------------------------
 def fig02():
     c = Canvas(11, 6)
-    c.text(1.5, 96.5, "串行选块每加一块都要重跑整张图：k=10 就是 11 次整图前向",
+    c.text(1.5, 96.5, "串行选择的结构：每加入一块都要重新前向整张图，k=10 时为 11 次",
            fs=13, bold=True, ha="left")
 
     yb, hb = 70.0, 12.0
@@ -196,110 +199,86 @@ def fig02():
     c.box(67.0, 48.0, 28.0, 12.5, "再前向一次\n得到最终预测", BLUE, fs=9, fill=0.16)
 
     c.text(2.0, 56.0, "k = 10 时：11 次整图前向", fs=12, color=BLUE, bold=True, ha="left")
-    c.text(2.0, 51.0, "10 次用于选块，1 次用于最终预测。\n每圈都要把整张图重新算一遍，\n已读过的块也不能复用上一圈的结果。", fs=8.5, color=DARK, ha="left", va="center")
+    c.text(2.0, 51.0, "10 次用于选块，1 次用于最终预测；\n每一圈都要重新计算整张图，\n已读块的结果无法复用。", fs=8.5, color=DARK, ha="left", va="center")
 
     # bottom: zeroed patches still go through every layer
-    kept = set(int(v) for v in KEPT[2600])
+    kept = {int(v) for v in KEPT[2600]}
     c.token_grid(2.0, 8.0, 19.6, 32.7, kept=kept, zeros=True, fs=8, base_alpha=0.30)
     c.text(1.6, 4.6, "14×14 网格：10 块已读（红），186 块置零（灰）", fs=8.0, color=DARK, ha="left")
     c.arrow(22.3, 24.7, 26.6, 24.7, color=DARK, lw=1.8)
     c.box(27.0, 13.0, 18.5, 23.5, "12 层网络\n197 个 token 都算\n186 个位置的值是 0", BLUE, fs=8.6)
 
-    c.text(48.0, 30.0, "置零 ≠ 不算：没读的块照样经过每一层", fs=10.5, bold=True, ha="left")
-    c.text(48.0, 22.5, "矩阵乘法不会跳过零：每个位置仍然要做\nLayerNorm、注意力和 MLP，只是贡献为 0。\n所以省掉的是信息，不是算力。", fs=8.5, color=DARK, ha="left", va="center")
-    c.text(48.0, 14.0, "真正的省算力要等“丢 token”版：\n未读的块直接不进序列，一次前向只算已读块。", fs=8.5, color=GREEN, ha="left", va="center")
+    c.text(48.0, 30.0, "置零不等于不计：未读块仍经过每一层", fs=10.5, bold=True, ha="left")
+    c.text(48.0, 22.5, "矩阵乘法不会跳过零元素：每个位置仍要执行\nLayerNorm、注意力与 MLP，只是贡献为 0。\n因此节省的是信息，而不是算力。", fs=8.5, color=DARK, ha="left", va="center")
+    c.text(48.0, 14.0, "要在算力上真正节省，需要让未读块不进入序列：\n丢 token 版一次前向只计算已读块。", fs=8.5, color=GREEN, ha="left", va="center")
     c.fig.savefig("results/report_fig02_sequential.png", dpi=200)
     plt.close(c.fig)
 
 
 # --------------------------------------------------------------------------
-# figure 3: KV cache, bidirectional attention, token-dropped ViT
+# figure 3: select-then-see (serial, blind router) vs see-then-select (one-pass)
 # --------------------------------------------------------------------------
+with open("results/selection_stats.json") as f:
+    STATS = json.load(f)["methods"]
+
+
 def fig03():
-    c = Canvas(11, 3.6)
-    c.text(2.0, 96.5, "KV cache 的两件事：没读到的不算，算过的不重算",
+    c = Canvas(11, 4.3)
+    c.text(1.5, 96.5, "两种选择顺序：串行在选择时无法看到未读块；单趟先让全部块经过 L 层，再排序",
            fs=13, bold=True, ha="left")
 
-    for x, w in [(0.6, 31.6), (33.4, 31.6), (66.2, 33.0)]:
-        c.ax.add_patch(FancyBboxPatch((x, 2.0), w, 89.0,
+    for x, w in [(0.6, 32.2), (33.8, 32.2), (67.0, 32.4)]:
+        c.ax.add_patch(FancyBboxPatch((x, 2.0), w, 86.0,
                                       boxstyle="round,pad=0,rounding_size=1.2",
                                       fc="#FAFAFA", ec="#CFCFCF", lw=1.0, zorder=1))
 
-    def tokens(P, xs, y, w, h, hot):
-        for i, x in enumerate(xs):
-            col = RED if i == hot else BLUE
-            c.ax.add_patch(FancyBboxPatch((P + x, y), w, h, boxstyle="round,pad=0,rounding_size=0.6",
-                                          fc=col, ec="none", alpha=0.85 if i == hot else 0.22, zorder=3))
-            c.ax.add_patch(FancyBboxPatch((P + x, y), w, h, boxstyle="round,pad=0,rounding_size=0.6",
-                                          fc="none", ec=col, lw=1.5, zorder=3.1))
+    gx, gy, gs = 2.4, 56.0, 14.0          # grid position and size (square, 14x14 cells)
+    kept = {int(v) for v in KEPT[2600]}
+    neff = {k: STATS[k]["neff_positions"] for k in STATS}
 
-    # ---------------- (a) LLM decoding with a KV cache ----------------
+    # ---------------- (a) serial: select before you see ----------------
     P = 0.6
-    c.text(P + 1.6, 78.0, "(a) LLM 解码：KV cache", fs=9.5, bold=True, ha="left")
-    tw, th, ty = 2.9, 7.5, 61.0
-    xs = [2.6 + i * 4.0 for i in range(6)]
-    tokens(P, xs, ty, tw, th, hot=5)
-    c.text(P + xs[5] + tw / 2, ty + th / 2, "新", fs=8.5, color="white", bold=True, zorder=6)
-    c.ax.add_patch(FancyBboxPatch((P + 2.6, 40.5), 19.0, 5.8, boxstyle="round,pad=0,rounding_size=0.8",
-                                  fc=BLUE, ec="none", alpha=0.16, zorder=3))
-    c.ax.add_patch(FancyBboxPatch((P + 2.6, 40.5), 19.0, 5.8, boxstyle="round,pad=0,rounding_size=0.8",
-                                  fc="none", ec=BLUE, lw=1.4, zorder=3.1))
-    c.text(P + 12.1, 43.4, "已缓存 K/V：不再重算", fs=8.2, color=BLUE)
-    c.arrow(P + xs[5] + tw / 2 + 0.3, ty - 0.2, P + 21.2, 46.6, color=RED, lw=1.6, rad=-0.18)
-    c.text(P + 22.6, 51.0, "读缓存", fs=8.2, color=RED, ha="left")
-    c.arrow(P + xs[5] + tw / 2, ty + th + 0.3, P + xs[5] + tw / 2, 72.0, color=RED, lw=1.6)
-    c.text(P + xs[5] + tw / 2 + 1.6, 70.4, "只算这一列", fs=8.2, color=RED, ha="left")
-    c.text(P + 15.5, 29.0, "算量 ∝ 新读入的 token 数，\n缓存的不再算", fs=9, va="center")
-    c.text(P + 15.5, 17.0, "每步只做 1 个 token 的 QKV\n和它对缓存的注意力", fs=8.2, color="#555")
+    c.text(P + 1.6, 82.0, "(a) 串行：先选择", fs=9.5, bold=True, ha="left")
+    c.token_grid(gx, gy, gs, gs, kept=kept, zeros=True, fs=6.5, base_alpha=0.22, keep_alpha=0.85)
+    c.text(gx + gs + 1.2, gy + gs - 0.6, "已读 10 块（蓝）\n其余 186 块 = 0\n只带位置编码", fs=7.4, ha="left", va="top", color=DARK)
+    c.arrow(gx + gs / 2, gy - 0.4, gx + gs / 2, 47.0, color=BLUE, lw=1.6)
+    c.box(P + 1.8, 35.0, 27.4, 11.5,
+          "价值头给 196 个位置打分\n未读位置的 token = 位置编码 + 已读内容", BLUE, fs=7.6, fill=0.14)
+    c.box(P + 1.8, 21.0, 27.4, 11.0,
+          "分数与未读块的内容无关\n→ 只能按位置先验选", ORANGE, fs=8.2, lw=1.6, ls="--", fill=0.16)
+    c.text(P + 15.5, 11.0, f"实测 3925 张图：置零版第一步永远选中心 (7,6)，100%；\n"
+                         f"丢 token 版永远选左上角 (0,0)。k=10 的有效位置数：\n"
+                         f"置零 {neff['zeroed']:.0f}（≈一张固定掩码），丢 token {neff['tokdrop']:.0f}。",
+           fs=7.2, color=DARK, va="center")
 
-    # ---------------- (b) bidirectional ViT ----------------
-    P = 33.4
-    c.text(P + 1.6, 78.0, "(b) 双向 ViT：互相注意，缓存会过期", fs=9.5, bold=True, ha="left")
-    tw, th, ty = 2.9, 7.5, 61.0
-    xs = [3.0 + i * 4.2 for i in range(6)]
-    centres = [P + x + tw / 2 for x in xs]
-    tokens(P, xs, ty, tw, th, hot=5)
-    c.text(centres[5], ty + th / 2, "新", fs=8.5, color="white", bold=True, zorder=6)
-    for i in range(5):
-        c.arrow(centres[5], ty + th + 0.3, centres[i], ty + th + 0.3,
-                color=RED, lw=1.0, ms=8, style="<|-|>", rad=0.10, zorder=2.5)
-    c.ax.add_patch(FancyBboxPatch((P + 2.6, 40.5), 17.4, 5.8, boxstyle="round,pad=0,rounding_size=0.8",
-                                  fc=GREY, ec="none", alpha=0.14, zorder=3))
-    c.ax.add_patch(FancyBboxPatch((P + 2.6, 40.5), 17.4, 5.8, boxstyle="round,pad=0,rounding_size=0.8",
-                                  fc="none", ec=GREY, lw=1.3, ls="--", zorder=3.1))
-    c.ax.plot([P + 2.9, P + 19.7], [40.8, 46.0], color=RED, lw=1.6, alpha=0.8, zorder=4)
-    c.ax.plot([P + 2.9, P + 19.7], [46.0, 40.8], color=RED, lw=1.6, alpha=0.8, zorder=4)
-    c.text(P + 20.8, 43.4, "旧 K/V 全部过期", fs=8.2, color=GREY, ha="left")
-    c.text(P + 15.5, 29.0, "新 token 改变所有旧 token\n的表示，缓存会过期", fs=9, va="center")
-    c.text(P + 15.5, 17.0, "每一层的 K/V 都要重算，\n所以缓存省不了串行前向", fs=8.2, color="#555")
+    # ---------------- (b) one-pass: glance first ----------------
+    P = 33.8
+    c.text(P + 1.6, 82.0, "(b) 单趟第一步：浅层读取", fs=9.5, bold=True, ha="left")
+    c.token_grid(gx + 33.2, gy, gs, gs, kept=(), base=GREEN, base_alpha=0.30)
+    c.text(gx + 33.2 + gs + 1.2, gy + gs - 0.6, "前 L 层：197 个 token\n全部算一遍\n每块一个浅层表示", fs=7.4, ha="left", va="top", color=DARK)
+    c.arrow(gx + 33.2 + gs / 2, gy - 0.4, gx + 33.2 + gs / 2, 47.0, color=GREEN, lw=1.6)
+    c.box(P + 1.8, 35.0, 27.4, 11.5,
+          "每块得到一个浅层表示\n第 L+1 层 CLS 的注意力 = 每块一个分数", GREEN, fs=7.6, fill=0.14)
+    c.box(P + 1.8, 21.0, 27.4, 11.0,
+          "分数来自网络本来就要算的量\n→ 不需要额外前向", GREEN, fs=8.2, lw=1.6, fill=0.10)
+    c.text(P + 15.5, 11.0, "代价为整图的 L/12，与 k 无关（L=2 时 0.17×，占单趟总量的 70%）；选择所需的依据即来自这一步。",
+           fs=7.2, color=DARK, va="center")
 
-    # ---------------- (c) token-dropped ViT ----------------
-    P = 66.2
-    c.text(P + 1.6, 78.0, "(c) 丢 token ViT：不读的块不进网络", fs=9.5, bold=True, ha="left")
-    tw, th = 2.5, 7.2
-    kept_x = [3.0 + i * 3.5 for i in range(4)]
-    for i, x in enumerate(kept_x):
-        col = BLUE if i == 0 else GREEN
-        c.ax.add_patch(FancyBboxPatch((P + x, 64.0), tw, th, boxstyle="round,pad=0,rounding_size=0.6",
-                                      fc=col, ec="none", alpha=0.24, zorder=3))
-        c.ax.add_patch(FancyBboxPatch((P + x, 64.0), tw, th, boxstyle="round,pad=0,rounding_size=0.6",
-                                      fc="none", ec=col, lw=1.5, zorder=3.1))
-    c.text(P + kept_x[0] + tw / 2, 67.6, "C", fs=8.2, color=BLUE, bold=True, zorder=6)
-    c.text(P + 9.6, 60.5, "CLS + 已读的 3 块", fs=8.2, color=DARK)
-    c.box(P + 18.8, 42.0, 12.8, 30.0, "12 层网络\n只算这 4 个", GREY, fs=8.8, fill=0.12, r=1.2)
-    c.arrow(P + 16.1, 67.6, P + 18.4, 67.6, color=DARK, lw=1.7, ms=10)
-    for i in range(3):
-        x = P + kept_x[i]
-        c.ax.add_patch(FancyBboxPatch((x, 48.0), tw, th, boxstyle="round,pad=0,rounding_size=0.6",
-                                      fc=GREY, ec="none", alpha=0.16, zorder=3))
-        c.ax.add_patch(FancyBboxPatch((x, 48.0), tw, th, boxstyle="round,pad=0,rounding_size=0.6",
-                                      fc="none", ec=GREY, lw=1.3, zorder=3.1))
-        c.ax.plot([x + 0.3, x + tw - 0.3], [48.3, 54.9], color=RED, lw=1.4, zorder=4)
-        c.ax.plot([x + 0.3, x + tw - 0.3], [54.9, 48.3], color=RED, lw=1.4, zorder=4)
-    c.text(P + 8.2, 44.5, "未读的块：不进入序列", fs=8.2, color=GREY)
-    c.text(P + 16.0, 27.0, "未读块不进入网络；\n一次前向的算量 ∝ 已读块数；\n全部读入（196 块）时与原模型相同", fs=8.2, va="center")
+    # ---------------- (c) one-pass second step: locate top-k once ----------------
+    P = 67.0
+    c.text(P + 1.6, 82.0, "(c) 单趟第二步：一次选择", fs=9.5, bold=True, ha="left")
+    c.token_grid(gx + 66.4, gy, gs, gs, kept=kept, base=PURPLE, base_alpha=0.14, keep_alpha=0.92)
+    c.text(gx + 66.4 + gs + 1.2, gy + gs - 0.6, "红：top-k 深算\n（后 12−L 层）\n紫：其余按注意力\n合成 1 个汇总 token", fs=7.4, ha="left", va="top", color=DARK)
+    c.arrow(gx + 66.4 + gs / 2, gy - 0.4, gx + 66.4 + gs / 2, 47.0, color=RED, lw=1.6)
+    c.box(P + 1.8, 35.0, 27.4, 11.5,
+          "浅层分数已经足够有序\n一次取 top-k，无需再次前向", RED, fs=8.2, fill=0.14)
+    c.box(P + 1.8, 21.0, 27.4, 11.0,
+          "每张图选的位置随内容变化\n有效位置数远大于串行", RED, fs=8.2, lw=1.6, fill=0.10)
+    c.text(P + 15.5, 11.0, f"实测：L=2 有效位置数 {neff['onepass_g2']:.0f}，L=4 为 {neff['onepass_g4']:.0f}\n"
+                         f"（随机 195，固定掩码 10）；被选位置遍布 196 格。\n同预算准确率 0.917 / 0.951，串行 0.892 / 0.852。",
+           fs=7.2, color=DARK, va="center")
 
-    c.fig.savefig("results/report_fig03_kvcache.png", dpi=200)
+    c.fig.savefig("results/report_fig03_select_then_see.png", dpi=200)
     plt.close(c.fig)
 
 
@@ -307,7 +286,7 @@ def fig09():
     c = Canvas(11, 6.0)
     c.text(1.5, 97.0, "单趟选块：1 次前向、0.24× 整图算力，选出 10 个块并给出预测",
            fs=13, bold=True, ha="left")
-    c.text(1.5, 92.0, "串行：k=10 要 11 次整图前向    ｜    单趟：1 次前向", fs=8.8, color=DARK, ha="left")
+    c.text(1.5, 92.0, "串行：k=10 需 11 次整图前向    ｜    单趟：1 次前向", fs=8.8, color=DARK, ha="left")
 
     yb, hb = 72.0, 15.0
     boxes = [
@@ -326,7 +305,7 @@ def fig09():
     # two token maps: what the full-layer segment and the focus segment compute
     gy, gside_x = 40.0, 15.9
     gside_y = gside_x * 11 / 6.0
-    kept = set(int(v) for v in KEPT[2600])
+    kept = {int(v) for v in KEPT[2600]}
     c.token_grid(4.0, gy, gside_x, gside_y, kept=(), base=GREEN, base_alpha=0.22)
     c.text(4.0 + gside_x / 2, gy - 3.4, "全图层计算的 token\n197 个全算（浅绿）", fs=8.2, va="top")
     c.token_grid(24.0, gy, gside_x, gside_y, kept=kept)
@@ -336,7 +315,7 @@ def fig09():
                                   fc=PURPLE, ec="none", alpha=0.85, zorder=4))
     c.text(42.5, gy + gside_y - 2.3, "汇总 token", fs=8.0, color=PURPLE, ha="left")
 
-    c.text(51.0, 55.0, "选块不需要第二次前向：第 3 层的注意力分数已经算出来了，\n直接拿来排序；被选的 10 块在 3–12 层里单独算，\n没选的 186 块只以 1 个汇总 token 出现。", fs=8.4, ha="left", va="center", color=DARK)
+    c.text(51.0, 55.0, "浅层读取之后每块已有分数（第 3 层 CLS 的注意力，本来就要算），\n直接排序取 top-k，无需再次前向；被选的 10 块在 3–12 层里单独计算，\n未选的 186 块只以 1 个汇总 token 出现。", fs=8.4, ha="left", va="center", color=DARK)
 
     # FLOPs bar
     c.text(1.5, 27.5, "k=10 时每一段的 FLOPs（整图一次前向 = 1.00×；段宽 = 各段相对大小）：", fs=9, bold=True, ha="left")

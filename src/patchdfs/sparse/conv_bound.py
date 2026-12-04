@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 import torch
-import torch.nn as nn
+from torch import nn
 
 from patchdfs.bench.flops import conv_linear_macs
 from patchdfs.gdfs.model import build_gdfs
@@ -36,19 +36,19 @@ def _layers_of(net) -> list[dict]:
         k1, s1 = blk.conv1.kernel_size[0], blk.conv1.stride[0]
         res1 = res // s1
         r1 = rf_after(r_in, k1, s1, site)
-        layers.append(dict(name=f"{prefix}.conv1", module=blk.conv1, res=res1, r=r1))
+        layers.append({"name": f"{prefix}.conv1", "module": blk.conv1, "res": res1, "r": r1})
         site1 = IMG / res1
         r2 = rf_after(r1, blk.conv2.kernel_size[0], 1, site1)
-        layers.append(dict(name=f"{prefix}.conv2", module=blk.conv2, res=res1, r=r2))
+        layers.append({"name": f"{prefix}.conv2", "module": blk.conv2, "res": res1, "r": r2})
         sc = getattr(blk, "shortcut", None)
         if sc is not None and len(sc) > 0:
             # 1x1 stride-s2 conv: radius unchanged (kernel 1), output resolution res1
-            layers.append(dict(name=f"{prefix}.shortcut", module=sc, res=res1, r=rf_after(r_in, 1, s1, site)))
+            layers.append({"name": f"{prefix}.shortcut", "module": sc, "res": res1, "r": rf_after(r_in, 1, s1, site)})
         return res1, r2
 
     bb = net.backbone
-    stem, block1, block2, block3, block4 = list(bb.children())[0], *[list(bb.children())[i][0] for i in (3, 4, 5, 6)]
-    layers.append(dict(name="stem", module=stem, res=IMG, r=rf_after(0, 3, 1, 1.0)))
+    stem, block1, block2, block3, block4 = next(iter(bb.children())), *[list(bb.children())[i][0] for i in (3, 4, 5, 6)]
+    layers.append({"name": "stem", "module": stem, "res": IMG, "r": rf_after(0, 3, 1, 1.0)})
     res, r = IMG, 1.0
     for i, blk in enumerate((block1, block2, block3, block4), 1):
         res, r = visit_block(f"stage{i}", blk, res, r)
@@ -57,15 +57,15 @@ def _layers_of(net) -> list[dict]:
     site = IMG / res
     # ConvTranspose2d(k=4, s=2, p=1): output site depends on ~2 input sites -> radius += 1 input site
     res_u = res * 2
-    layers.append(dict(name="sel.up.convT", module=up.conv1, res=res_u, r=r + site))
+    layers.append({"name": "sel.up.convT", "module": up.conv1, "res": res_u, "r": r + site})
     site_u = IMG / res_u
-    layers.append(dict(name="sel.up.conv", module=up.conv2, res=res_u, r=r + site + (3 - 1) / 2 * site_u))
-    layers.append(dict(name="sel.up.shortcut", module=up.shortcut, res=res_u, r=r))  # ConvTranspose2d(k=2, s=2)
-    layers.append(dict(name="sel.out", module=net.selector_head[1], res=res_u, r=r + site + site_u))
+    layers.append({"name": "sel.up.conv", "module": up.conv2, "res": res_u, "r": r + site + (3 - 1) / 2 * site_u})
+    layers.append({"name": "sel.up.shortcut", "module": up.shortcut, "res": res_u, "r": r})  # ConvTranspose2d(k=2, s=2)
+    layers.append({"name": "sel.out", "module": net.selector_head[1], "res": res_u, "r": r + site + site_u})
     for L in layers:
         m = L["module"]
         if isinstance(m, nn.Sequential):
-            m = [x for x in m.modules() if isinstance(x, (nn.Conv2d, nn.ConvTranspose2d))][0]
+            m = next(x for x in m.modules() if isinstance(x, (nn.Conv2d, nn.ConvTranspose2d)))
         L["module"] = m
         in_res = L["res"] // m.stride[0] if isinstance(m, nn.ConvTranspose2d) else L["res"]
         L["macs"] = float(conv_linear_macs(m, torch.zeros(1, m.in_channels, in_res, in_res)))
@@ -140,6 +140,7 @@ if __name__ == "__main__":
     budgets = [1, 2, 3, 5, 7, 10, 15, 20, 30, 64]
     budgets = [k for k in budgets if k <= selections.shape[1]] if not args.random else budgets
     res = sparse_bound(selections, budgets, n_max=args.n)
-    json.dump(res, open(args.out, "w"), indent=1)
+    with open(args.out, "w") as f:
+        json.dump(res, f, indent=1)
     for k, v in res["per_budget"].items():
         print(f"k={k:3d}: selector pass saving {v['selector_pass_saving']:.3f}, predictor pass saving {v['predictor_pass_saving']:.3f}, GDFS inference saving {v['gdfs_inference_saving']:.3f}")
